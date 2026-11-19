@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="canvas">#FF0F1117</color>
+    <color name="surface">#FF171A23</color>
+    <color name="raised">#FF1F232E</color>
+    <color name="raised_pressed">#FF2A2F3C</color>
+    <color name="border">#FF2F3442</color>
+    <color name="text">#FFEFF1F7</color>
+    <color name="muted">#FF99A0B0</color>
+    <color name="accent">#FFDE5B91</color>
+    <color name="accent_hover">#FFEB70A2</color>
+    <color name="accent_pressed">#FFC0467A</color>
+    <color name="good">#FF69CDA3</color>
+    <color name="danger">#FFF07D84</color>
+    <color name="row_alt">#FF1F232E</color>
+    <color name="row_selected">#FF5C3048</color>
+</resources>
