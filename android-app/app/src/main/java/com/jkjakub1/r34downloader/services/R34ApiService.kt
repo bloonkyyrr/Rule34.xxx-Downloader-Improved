@@ -56,7 +56,7 @@ object R34ApiService {
         for (pid in 0..maxPid) {
             DownloadControl.waitIfPaused()
 
-            val document = loadPosts("$API_URL&tags=$tags&pid=$pid")
+            val document = loadPosts(authenticatedUrl("$API_URL&tags=$tags&pid=$pid"))
             val root = document.documentElement ?: continue
             val posts = elementsOf(root)
             val postCount = if (quantity - pid * PAGE_SIZE < PAGE_SIZE) {
@@ -134,8 +134,10 @@ object R34ApiService {
 
     private fun authenticatedUrl(url: String): String {
         var authenticated = url
-        if (Settings.userId.isNotEmpty()) authenticated += "&user_id=${Settings.userId}"
-        if (Settings.apiKey.isNotEmpty()) authenticated += "&api_key=${Settings.apiKey}"
+        val userId = Settings.userId.trim()
+        val apiKey = Settings.apiKey.trim()
+        if (userId.isNotEmpty()) authenticated += "&user_id=$userId"
+        if (apiKey.isNotEmpty()) authenticated += "&api_key=$apiKey"
         return authenticated
     }
 
