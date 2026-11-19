@@ -1,10 +1,12 @@
 package com.jkjakub1.r34downloader
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
+import android.provider.DocumentsContract
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ProgressBar
@@ -13,18 +15,18 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import com.jkjakub1.r34downloader.data.Settings
 import com.jkjakub1.r34downloader.services.DownloadControl
-import com.jkjakub1.r34downloader.services.DownloadService
+import com.jkjakub1.r34downloader.services.DownloadForegroundService
 import com.jkjakub1.r34downloader.services.Http
+import com.jkjakub1.r34downloader.services.MediaSink
 import com.jkjakub1.r34downloader.services.R34ApiService
-import com.jkjakub1.r34downloader.services.R34HtmlService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.text.DecimalFormat
-import java.util.Locale
 
 class MainActivity : AppCompatActivity() {
 
@@ -35,13 +37,22 @@ class MainActivity : AppCompatActivity() {
     private lateinit var searchButton: Button
     private lateinit var downloadButton: Button
     private lateinit var pauseButton: Button
-    private lateinit var modeValue: TextView
+    private lateinit var folderLocationValue: TextView
     private lateinit var fileLimitValue: TextView
     private lateinit var blacklistValue: TextView
 
-    private val mainHandler = Handler(Looper.getMainLooper())
     private var pendingRequest: String = ""
-    private var downloadThread: Thread? = null
+    private var pendingCompletion: DownloadControl.Result? = null
+
+    private val downloadListener: () -> Unit = { runOnUiThread { renderDownloadState() } }
+
+    private val completionListener: (DownloadControl.Result) -> Unit = { result ->
+        pendingCompletion = result
+        runOnUiThread { showPendingCompletion() }
+    }
+
+    private val notificationPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     private val selectionLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
@@ -59,21 +70,22 @@ class MainActivity : AppCompatActivity() {
         searchButton = findViewById(R.id.btn_search)
         downloadButton = findViewById(R.id.btn_download)
         pauseButton = findViewById(R.id.btn_pause)
-        modeValue = findViewById(R.id.mode_value)
+        folderLocationValue = findViewById(R.id.folder_location_value)
         fileLimitValue = findViewById(R.id.file_limit_value)
         blacklistValue = findViewById(R.id.blacklist_value)
 
         Settings.load(this)
         updateProfileSummary()
-        setStatusText("Welcome!")
         setProgressText(0, 0)
 
-        DownloadControl.onRetry = { message -> setStatusText(message) }
-        DownloadService.onDownloadProgress = { downloaded, total ->
-            if (total > 0) {
-                setStatusText(String.format(Locale.US, "%.1f%%", downloaded / total * 100))
-            }
+        DownloadControl.addListener(downloadListener)
+        DownloadControl.addCompletionListener(completionListener)
+        if (DownloadControl.status.isNotEmpty()) {
+            setStatusText(DownloadControl.status)
+        } else {
+            setStatusText("Welcome!")
         }
+        renderDownloadState()
 
         searchButton.setOnClickListener { onSearchClicked() }
         downloadButton.setOnClickListener { onDownloadClicked() }
@@ -97,17 +109,15 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         updateProfileSummary()
+        renderDownloadState()
+        showPendingCompletion()
     }
 
     override fun onDestroy() {
-        if (isFinishing) {
-            DownloadService.onDownloadProgress = null
-            DownloadControl.onRetry = null
-        }
+        DownloadControl.removeListener(downloadListener)
+        DownloadControl.removeCompletionListener(completionListener)
         super.onDestroy()
     }
-
-    private fun bindViews() {}
 
     private fun checkConnectivity() {
         lifecycleScope.launch {
@@ -156,28 +166,12 @@ class MainActivity : AppCompatActivity() {
         setStatusText("Searching...")
         lifecycleScope.launch {
             try {
-                if (Settings.isApi) {
-                    val count = withContext(Dispatchers.IO) { R34ApiService.getContentCount(request) }
-                    setStatusText("Search completed")
-                    if (count > 0) {
-                        confirmOpenBrowser(count, request)
-                    } else {
-                        infoDialog("Not Found", "Nobody here but us chickens!")
-                    }
+                val count = withContext(Dispatchers.IO) { R34ApiService.getContentCount(request) }
+                setStatusText("Search completed")
+                if (count > 0) {
+                    confirmOpenBrowser(count, request)
                 } else {
-                    val found = withContext(Dispatchers.IO) {
-                        if (!R34HtmlService.isSomethingFound(request)) null
-                        else R34HtmlService.getCountContent(request, R34HtmlService.getMaxPid(request))
-                    }
-                    setStatusText("Search completed")
-                    when {
-                        found == null -> infoDialog("Not Found", "Nobody here but us chickens!")
-                        found > 0 -> confirmOpenBrowser(found, request)
-                        else -> {
-                            setStatusText("Search completed")
-                            infoDialog("Search error", "Unable to search this deep in temporarily (error on site)")
-                        }
-                    }
+                    infoDialog("Not Found", "Nobody here but us chickens!")
                 }
             } catch (e: Exception) {
                 setStatusText("Search error")
@@ -201,24 +195,12 @@ class MainActivity : AppCompatActivity() {
         pendingRequest = normalizedQuery()
         lifecycleScope.launch {
             try {
-                if (Settings.isApi) {
-                    val count = withContext(Dispatchers.IO) { R34ApiService.getContentCount(pendingRequest) }
-                    if (count <= 0) {
-                        infoDialog("Not Found", "Nobody here but us chickens!")
-                        return@launch
-                    }
-                    launchSelection(count)
-                } else {
-                    val count = withContext(Dispatchers.IO) {
-                        if (!R34HtmlService.isSomethingFound(pendingRequest)) -1
-                        else R34HtmlService.getCountContent(pendingRequest, R34HtmlService.getMaxPid(pendingRequest))
-                    }
-                    if (count == -1) {
-                        infoDialog("Not Found", "Nobody here but us chickens!")
-                        return@launch
-                    }
-                    launchSelection(if (count > 0) count else 65535)
+                val count = withContext(Dispatchers.IO) { R34ApiService.getContentCount(pendingRequest) }
+                if (count <= 0) {
+                    infoDialog("Not Found", "Nobody here but us chickens!")
+                    return@launch
                 }
+                launchSelection(count)
             } catch (e: Exception) {
                 setStatusText("Download error")
                 infoDialog("Download error", e.message ?: "")
@@ -233,45 +215,57 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun startDownload() {
-        DownloadControl.beginDownload()
-        setDownloadControls(true)
-        setStatusText("Downloading content...")
-        progressBar.max = Settings.limit.coerceAtLeast(1)
-        progressBar.progress = 0
-
         val tags = pendingRequest
         val limit = Settings.limit
-        downloadThread = Thread {
-            try {
-                if (Settings.isApi) {
-                    R34ApiService.downloadContent(
-                        applicationContext, tags, limit,
-                        onProgress = { value -> setProgressValue(value) },
-                        onProgressText = { value -> setProgressText(value, limit); setStatusText("Downloading content...") }
-                    )
-                } else {
-                    R34HtmlService.downloadContent(
-                        applicationContext, tags, limit,
-                        onProgress = { value -> setProgressValue(value) },
-                        onProgressText = { value -> setProgressText(value, limit); setStatusText("Downloading content...") }
-                    )
-                }
-                runOnUiThread {
-                    setStatusText("Download completed")
-                    setDownloadControls(false)
-                    confirmOpenFolder()
-                }
-            } catch (e: Exception) {
-                runOnUiThread {
-                    setStatusText("Download error")
-                    setDownloadControls(false)
-                    infoDialog("Download error", e.message ?: "")
-                }
-            } finally {
-                DownloadControl.resume()
-            }
-        }.apply { isDaemon = false }
-        downloadThread?.start()
+
+        ensureNotificationPermission()
+
+        DownloadControl.beginDownload()
+        DownloadControl.isRunning = true
+        DownloadControl.update(status = "Downloading content...", value = 0, total = limit, count = 0)
+        renderDownloadState()
+
+        DownloadForegroundService.start(this, tags, limit)
+    }
+
+    private fun ensureNotificationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        val granted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    private fun renderDownloadState() {
+        val running = DownloadControl.isRunning
+        searchButton.isEnabled = !running
+        downloadButton.isEnabled = !running
+        pauseButton.isEnabled = running
+        pauseButton.text = if (DownloadControl.isPaused) "Resume" else "Pause"
+
+        if (DownloadControl.status.isNotEmpty()) {
+            statusText.text = DownloadControl.status
+        }
+
+        if (running) {
+            val total = DownloadControl.progressTotal
+            progressBar.max = total.coerceAtLeast(1)
+            progressBar.progress = DownloadControl.progressValue.coerceIn(progressBar.min, progressBar.max)
+            countText.text = "${DownloadControl.progressCount} / $total"
+        }
+    }
+
+    private fun showPendingCompletion() {
+        val result = pendingCompletion ?: return
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        pendingCompletion = null
+
+        when {
+            result.success -> confirmOpenFolder()
+            result.cancelled -> Unit
+            else -> infoDialog("Download error", result.message)
+        }
     }
 
     private fun confirmOpenFolder() {
@@ -285,33 +279,32 @@ class MainActivity : AppCompatActivity() {
 
     private fun openDownloads() {
         try {
-            val intent = Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS)
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val intent = if (MediaSink.hasCustomFolder()) {
+                Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(
+                        Uri.parse(Settings.downloadTreeUri),
+                        DocumentsContract.Document.MIME_TYPE_DIR
+                    )
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            } else {
+                Intent(android.app.DownloadManager.ACTION_VIEW_DOWNLOADS).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+            }
             startActivity(intent)
         } catch (e: Exception) {
-            infoDialog("Download completed", "Files were saved to the Downloads folder.")
+            infoDialog("Download completed", "Files were saved to ${MediaSink.customLocationLabel()}.")
         }
     }
 
     private fun onPauseResumeClicked() {
         if (DownloadControl.isPaused) {
             DownloadControl.resume()
-            pauseButton.text = "Pause"
-            setStatusText("Downloading content...")
         } else {
             DownloadControl.pause()
-            pauseButton.text = "Resume"
-            setStatusText("Download paused")
         }
-    }
-
-    private fun setDownloadControls(isDownloading: Boolean) {
-        runOnUiThread {
-            searchButton.isEnabled = !isDownloading
-            downloadButton.isEnabled = !isDownloading
-            pauseButton.isEnabled = isDownloading
-            pauseButton.text = "Pause"
-        }
+        renderDownloadState()
     }
 
     private fun setStatusText(text: String) {
@@ -322,16 +315,8 @@ class MainActivity : AppCompatActivity() {
         runOnUiThread { countText.text = "$current / $total" }
     }
 
-    private fun setProgressValue(value: Int) {
-        runOnUiThread {
-            val clamped = value.coerceIn(progressBar.min, progressBar.max)
-            progressBar.progress = clamped
-        }
-    }
-
     private fun updateProfileSummary() {
-        modeValue.text = if (Settings.isApi) "Official API" else "HTML page parser"
-        modeValue.setTextColor(ContextCompat.getColor(this, R.color.good))
+        folderLocationValue.text = MediaSink.customLocationLabel()
 
         fileLimitValue.text = if (Settings.enableFileSizeLimit && Settings.maxFileSizeMB > 0) {
             "${DecimalFormat("0.##").format(Settings.maxFileSizeMB)} MB per file"
@@ -355,7 +340,7 @@ class MainActivity : AppCompatActivity() {
     private fun showAbout() {
         AlertDialog.Builder(this)
             .setTitle("About Rule34.xxx Downloader")
-            .setMessage("The author has nothing to do with the rule34.xxx\nAuthor: JkJakub1\nVersion: 1.0.5\nAndroid port of the desktop app.")
+            .setMessage("The author has nothing to do with the rule34.xxx\nAuthor: JkJakub1\nVersion: 1.0.7\nAndroid port of the desktop app.")
             .setPositiveButton("OK", null)
             .show()
     }

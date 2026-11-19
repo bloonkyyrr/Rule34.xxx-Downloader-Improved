@@ -1,25 +1,69 @@
 package com.jkjakub1.r34downloader.services
 
+import android.content.ContentResolver
 import android.content.ContentValues
 import android.content.Context
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
+import android.provider.DocumentsContract
 import android.provider.MediaStore
+import com.jkjakub1.r34downloader.data.Settings
 import java.io.File
 
 /**
- * Saves completed files into Download/Rule34Downloader/<Images|Gif|Video>.
+ * Saves completed files.
  *
- * Android 10+ writes through MediaStore so no storage permission is needed;
- * older versions fall back to the public Downloads directory.
+ * When a destination folder was picked in Settings the files go into
+ * "<folder>/{Images,Gif,Video}" through the Storage Access Framework. Otherwise
+ * they land in Download/Rule34Downloader/{Images,Gif,Video}: Android 10+ writes
+ * through MediaStore so no storage permission is needed, while older versions
+ * fall back to the public Downloads directory.
  */
 object MediaSink {
 
-    private const val ROOT = "Download/Rule34Downloader"
+    private const val DEFAULT_ROOT = "Download/Rule34Downloader"
+    private const val LEGACY_ROOT = "Rule34Downloader"
 
-    private fun relativePath(folder: String): String = "$ROOT/$folder"
+    private data class Child(val name: String, val uri: Uri, val mimeType: String)
+
+    private fun relativePath(folder: String): String = "$DEFAULT_ROOT/$folder"
+
+    /** True when the user picked a custom destination folder in Settings. */
+    fun hasCustomFolder(): Boolean = Settings.downloadTreeUri.isNotEmpty()
+
+    /** Human readable destination, used by the UI. */
+    fun customLocationLabel(): String {
+        if (!hasCustomFolder()) return DEFAULT_ROOT
+        val tree = treeUri() ?: return DEFAULT_ROOT
+        val documentId = try {
+            DocumentsContract.getTreeDocumentId(tree)
+        } catch (e: Exception) {
+            return DEFAULT_ROOT
+        }
+        if (documentId.isEmpty()) return DEFAULT_ROOT
+        val volume = documentId.substringBefore(':', "")
+        val path = documentId.substringAfter(':', documentId)
+        val prefix = when {
+            volume.equals("primary", ignoreCase = true) -> "Internal storage"
+            volume.isNotEmpty() -> "SD card $volume"
+            else -> ""
+        }
+        return when {
+            prefix.isEmpty() -> path
+            path.isEmpty() -> prefix
+            else -> "$prefix/$path"
+        }
+    }
 
     fun exists(context: Context, folder: String, fileName: String): Boolean {
+        if (hasCustomFolder()) {
+            val tree = treeUri() ?: return false
+            val root = rootDocument(tree) ?: return false
+            val directory = findChild(context, tree, root, folder, requireDirectory = true) ?: return false
+            return findChild(context, tree, directory, fileName, requireDirectory = false) != null
+        }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val selection = "${MediaStore.Downloads.DISPLAY_NAME}=? AND ${MediaStore.Downloads.RELATIVE_PATH}=?"
             val args = arrayOf(fileName, relativePath(folder) + "/")
@@ -40,6 +84,40 @@ object MediaSink {
     }
 
     fun publish(context: Context, folder: String, fileName: String, source: File): Boolean {
+        if (hasCustomFolder()) {
+            val tree = treeUri() ?: return false
+            val root = rootDocument(tree) ?: return false
+            val resolver = context.contentResolver
+            val directory = findChild(context, tree, root, folder, requireDirectory = true)
+                ?: DocumentsContract.createDocument(
+                    resolver,
+                    root,
+                    DocumentsContract.Document.MIME_TYPE_DIR,
+                    folder
+                )
+                ?: return false
+
+            val document = try {
+                DocumentsContract.createDocument(resolver, directory, mimeType(fileName), fileName)
+            } catch (e: Exception) {
+                null
+            } ?: return false
+
+            return try {
+                val output = resolver.openOutputStream(document)
+                if (output == null) {
+                    delete(resolver, document)
+                    false
+                } else {
+                    output.use { stream -> source.inputStream().use { it.copyTo(stream) } }
+                    true
+                }
+            } catch (e: Exception) {
+                delete(resolver, document)
+                false
+            }
+        }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val resolver = context.contentResolver
             val values = ContentValues().apply {
@@ -80,9 +158,92 @@ object MediaSink {
         }
     }
 
+    /** The folder tree picked in Settings, or null when none is usable. */
+    fun treeUri(): Uri? {
+        if (!hasCustomFolder()) return null
+        return try {
+            Uri.parse(Settings.downloadTreeUri)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun rootDocument(tree: Uri): Uri? {
+        return try {
+            DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree))
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    private fun findChild(
+        context: Context,
+        tree: Uri,
+        parent: Uri,
+        name: String,
+        requireDirectory: Boolean
+    ): Uri? {
+        return children(context, tree, parent).firstOrNull { child ->
+            child.name == name &&
+                (!requireDirectory || child.mimeType == DocumentsContract.Document.MIME_TYPE_DIR)
+        }?.uri
+    }
+
+    private fun children(context: Context, tree: Uri, parent: Uri): List<Child> {
+        val resolver = context.contentResolver
+        val parentId = try {
+            DocumentsContract.getDocumentId(parent)
+        } catch (e: Exception) {
+            return emptyList()
+        }
+        val childrenUri = try {
+            DocumentsContract.buildChildDocumentsUriUsingTree(tree, parentId)
+        } catch (e: Exception) {
+            return emptyList()
+        }
+
+        val result = ArrayList<Child>()
+        try {
+            resolver.query(
+                childrenUri,
+                arrayOf(
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE
+                ),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    val documentId = cursor.getString(0) ?: continue
+                    val displayName = cursor.getString(1) ?: continue
+                    val mimeType = cursor.getString(2).orEmpty()
+                    result.add(
+                        Child(
+                            displayName,
+                            DocumentsContract.buildDocumentUriUsingTree(tree, documentId),
+                            mimeType
+                        )
+                    )
+                }
+            }
+        } catch (e: Exception) {
+            // An unreadable folder behaves like a missing one.
+        }
+        return result
+    }
+
+    private fun delete(resolver: ContentResolver, uri: Uri) {
+        try {
+            DocumentsContract.deleteDocument(resolver, uri)
+        } catch (_: Exception) {
+        }
+    }
+
     private fun legacyFile(folder: String, fileName: String): File {
         val base = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-        return File(File(base, "$ROOT/$folder"), fileName)
+        return File(File(base, "$LEGACY_ROOT/$folder"), fileName)
     }
 
     private fun mimeType(fileName: String): String {

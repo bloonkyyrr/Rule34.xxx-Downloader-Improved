@@ -45,36 +45,49 @@
                     style="@style/R34SectionLabel"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="SEARCH SOURCE" />
+                    android:text="DOWNLOAD LOCATION" />
 
                 <TextView
                     style="@style/R34Muted"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Choose how the app retrieves post details." />
+                    android:text="Files go into Images, Gif and Video folders inside the folder you pick." />
 
-                <RadioGroup
-                    android:id="@+id/source_group"
+                <TextView
+                    android:id="@+id/folder_value"
+                    style="@style/R34Body"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="10dp"
-                    android:orientation="vertical">
+                    android:text="Downloads/Rule34Downloader"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
 
-                    <RadioButton
-                        android:id="@+id/radio_api"
-                        style="@style/R34Radio"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="Official API (recommended)" />
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:orientation="horizontal">
 
-                    <RadioButton
-                        android:id="@+id/radio_html"
-                        style="@style/R34Radio"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="HTML parser (fallback)" />
-                </RadioGroup>
+                    <Button
+                        android:id="@+id/btn_choose_folder"
+                        style="@style/R34Button"
+                        android:layout_width="0dp"
+                        android:layout_height="44dp"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:text="Choose folder" />
+
+                    <Button
+                        android:id="@+id/btn_reset_folder"
+                        style="@style/R34Button"
+                        android:layout_width="0dp"
+                        android:layout_height="44dp"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:text="Use default" />
+                </LinearLayout>
             </LinearLayout>
 
             <LinearLayout

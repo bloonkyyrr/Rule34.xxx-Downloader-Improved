@@ -124,6 +124,8 @@ object DownloadService {
                     // Keep consecutive downloads and skipped oversized files from flooding the host.
                     Http.pauseAwareDelay(500)
                     break
+                } catch (e: DownloadControl.CancelledException) {
+                    throw e
                 } catch (e: Exception) {
                     if (isTransient(e)) {
                         DownloadControl.reportRetry("Temporary media request issue; retrying...")
@@ -135,6 +137,9 @@ object DownloadService {
                     }
                 }
             }
+        } catch (e: DownloadControl.CancelledException) {
+            shouldLog = false
+            throw e
         } catch (e: Exception) {
             status = "Failed"
         } finally {

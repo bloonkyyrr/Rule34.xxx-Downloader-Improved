@@ -240,16 +240,15 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:text="Search source"
+                    android:text="Download location"
                     android:textSize="12sp" />
 
                 <TextView
-                    android:id="@+id/mode_value"
+                    android:id="@+id/folder_location_value"
+                    style="@style/R34Body"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif"
-                    android:text="Official API"
-                    android:textColor="@color/good"
+                    android:text="Downloads/Rule34Downloader"
                     android:textSize="15sp"
                     android:textStyle="bold" />
 
@@ -290,7 +289,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
                     android:fontFamily="sans-serif"
-                    android:text="Open Settings to change the source, authentication, file size cap, or excluded tags."
+                    android:text="Open Settings to change the download folder, authentication, file size cap, or excluded tags."
                     android:textColor="@color/muted"
                     android:textSize="12sp" />
             </LinearLayout>

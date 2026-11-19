@@ -25,6 +25,8 @@ object R34ApiService {
                 val root = document.documentElement ?: throw IllegalStateException("Empty API response")
                 if (root.nodeName == "error") throw IllegalStateException(root.textContent)
                 return root.getAttribute("count").toIntOrNull() ?: 0
+            } catch (e: DownloadControl.CancelledException) {
+                throw e
             } catch (e: Exception) {
                 lastError = e
                 try {
@@ -118,6 +120,8 @@ object R34ApiService {
                     throw IllegalStateException(root.textContent)
                 }
                 return document
+            } catch (e: DownloadControl.CancelledException) {
+                throw e
             } catch (e: Exception) {
                 lastError = e
                 try {
