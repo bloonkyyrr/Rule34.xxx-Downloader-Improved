@@ -22,6 +22,9 @@ namespace R34Downloader.Forms
             this.button1 = UiTheme.CreateButton("Search");
             this.folderBrowserDialog1 = new System.Windows.Forms.FolderBrowserDialog();
             this.button2 = UiTheme.CreateButton("Download", true);
+            this.checkBoxSiteXxx = new System.Windows.Forms.CheckBox();
+            this.checkBoxSiteGg = new System.Windows.Forms.CheckBox();
+            this.checkBoxSiteUs = new System.Windows.Forms.CheckBox();
             this.buttonPauseResume = UiTheme.CreateButton("Pause");
             this.statusStrip1 = new System.Windows.Forms.StatusStrip();
             this.toolStripStatusLabel1 = new System.Windows.Forms.ToolStripStatusLabel();
@@ -50,6 +53,8 @@ namespace R34Downloader.Forms
             var queryLabel = UiTheme.CreateLabel("SEARCH TAGS", 8.5F, true, UiTheme.Muted);
             var queryHint = new System.Windows.Forms.Label();
             var actions = new System.Windows.Forms.FlowLayoutPanel();
+            var siteActions = new System.Windows.Forms.FlowLayoutPanel();
+            var siteActionsLabel = UiTheme.CreateLabel("Download from", 9F, false, UiTheme.Muted);
             var utilities = new System.Windows.Forms.FlowLayoutPanel();
             var profileCard = UiTheme.CreateCard();
             var profileLayout = new System.Windows.Forms.TableLayoutPanel();
@@ -108,13 +113,14 @@ namespace R34Downloader.Forms
             searchLayout.BackColor = UiTheme.Surface;
             searchLayout.Dock = System.Windows.Forms.DockStyle.Fill;
             searchLayout.ColumnCount = 1;
-            searchLayout.RowCount = 7;
+            searchLayout.RowCount = 8;
             searchLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 34F));
             searchLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 26F));
             searchLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 24F));
             searchLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 52F));
             searchLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Percent, 100F));
             searchLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 54F));
+            searchLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 46F));
             searchLayout.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.Absolute, 48F));
             searchTitle.AutoSize = false;
             searchTitle.Dock = System.Windows.Forms.DockStyle.Fill;
@@ -141,9 +147,9 @@ namespace R34Downloader.Forms
             actions.FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight;
             actions.WrapContents = true;
             actions.Margin = new System.Windows.Forms.Padding(0);
-            this.button1.Size = new System.Drawing.Size(116, 42);
+            this.button1.Size = new System.Drawing.Size(96, 42);
             this.button2.Size = new System.Drawing.Size(132, 42);
-            this.buttonPauseResume.Size = new System.Drawing.Size(116, 42);
+            this.buttonPauseResume.Size = new System.Drawing.Size(92, 42);
             this.buttonPauseResume.Enabled = false;
             this.button1.Click += new System.EventHandler(this.button1_Click);
             this.button2.Click += new System.EventHandler(this.button2_Click);
@@ -151,6 +157,24 @@ namespace R34Downloader.Forms
             actions.Controls.Add(this.button1);
             actions.Controls.Add(this.button2);
             actions.Controls.Add(this.buttonPauseResume);
+
+            siteActions.BackColor = UiTheme.Surface;
+            siteActions.Dock = System.Windows.Forms.DockStyle.Fill;
+            siteActions.FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight;
+            siteActions.WrapContents = true;
+            siteActions.Margin = new System.Windows.Forms.Padding(0);
+            siteActionsLabel.Margin = new System.Windows.Forms.Padding(0, 12, 14, 0);
+            this.checkBoxSiteXxx.Text = "rule34.xxx";
+            this.checkBoxSiteXxx.Checked = true;
+            this.checkBoxSiteGg.Text = "rule34.gg";
+            this.checkBoxSiteUs.Text = "rule34.us";
+            UiTheme.StyleCheckBox(this.checkBoxSiteXxx);
+            UiTheme.StyleCheckBox(this.checkBoxSiteGg);
+            UiTheme.StyleCheckBox(this.checkBoxSiteUs);
+            siteActions.Controls.Add(siteActionsLabel);
+            siteActions.Controls.Add(this.checkBoxSiteXxx);
+            siteActions.Controls.Add(this.checkBoxSiteGg);
+            siteActions.Controls.Add(this.checkBoxSiteUs);
 
             utilities.BackColor = UiTheme.Surface;
             utilities.Dock = System.Windows.Forms.DockStyle.Fill;
@@ -180,7 +204,8 @@ namespace R34Downloader.Forms
             searchLayout.Controls.Add(this.textBox1, 0, 3);
             searchLayout.Controls.Add(queryHint, 0, 4);
             searchLayout.Controls.Add(actions, 0, 5);
-            searchLayout.Controls.Add(utilities, 0, 6);
+            searchLayout.Controls.Add(siteActions, 0, 6);
+            searchLayout.Controls.Add(utilities, 0, 7);
             searchCard.Controls.Add(searchLayout);
 
             // Profile summary card
@@ -300,6 +325,9 @@ namespace R34Downloader.Forms
         private System.Windows.Forms.Button button1;
         private System.Windows.Forms.FolderBrowserDialog folderBrowserDialog1;
         private System.Windows.Forms.Button button2;
+        private System.Windows.Forms.CheckBox checkBoxSiteXxx;
+        private System.Windows.Forms.CheckBox checkBoxSiteGg;
+        private System.Windows.Forms.CheckBox checkBoxSiteUs;
         private System.Windows.Forms.Button buttonPauseResume;
         private System.Windows.Forms.StatusStrip statusStrip1;
         private System.Windows.Forms.LinkLabel linkLabel1;

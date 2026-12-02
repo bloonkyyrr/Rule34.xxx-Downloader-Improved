@@ -14,6 +14,12 @@
     <Setting Name="IsApi" Type="System.Boolean" Scope="User">
       <Value Profile="(Default)">False</Value>
     </Setting>
+    <Setting Name="IsApiGg" Type="System.Boolean" Scope="User">
+      <Value Profile="(Default)">False</Value>
+    </Setting>
+    <Setting Name="GgApiKey" Type="System.String" Scope="User">
+      <Value Profile="(Default)" />
+    </Setting>
     <Setting Name="BlacklistedTags" Type="System.String" Scope="User">
       <Value Profile="(Default)">ai_generated</Value>
     </Setting>

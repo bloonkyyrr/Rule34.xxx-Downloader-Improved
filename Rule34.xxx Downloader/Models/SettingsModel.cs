@@ -41,6 +41,16 @@ namespace R34Downloader.Models
         public static string ApiKey { get; set; }
 
         /// <summary>
+        /// Parsing method flag for rule34.gg.
+        /// </summary>
+        public static bool IsApiGg { get; set; }
+
+        /// <summary>
+        /// API key for rule34.gg (sent as the X-API-Key header).
+        /// </summary>
+        public static string GgApiKey { get; set; }
+
+        /// <summary>
         /// Enable file size limit filter.
         /// </summary>
         public static bool EnableFileSizeLimit { get; set; }

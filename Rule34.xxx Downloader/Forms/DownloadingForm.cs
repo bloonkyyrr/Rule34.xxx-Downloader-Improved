@@ -35,7 +35,9 @@ namespace R34Downloader.Forms
         {
             trackBar1.Maximum = _maxCount;
             numericUpDown1.Maximum = _maxCount;
-            label2.Text = _maxCount.ToString("N0") + " posts available.";
+            label2.Text = _maxCount == ushort.MaxValue
+                ? "Result total unknown — choose how many to download."
+                : _maxCount.ToString("N0") + " posts available.";
         }
 
         private void checkBoxDownloadAll_CheckedChanged(object sender, EventArgs e)

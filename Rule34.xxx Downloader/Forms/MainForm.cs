@@ -1,6 +1,8 @@
 using R34Downloader.Models;
 using R34Downloader.Services;
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Http;
@@ -14,6 +16,12 @@ namespace R34Downloader.Forms
     /// </summary>
     public partial class MainForm : Form
     {
+        #region Fields
+
+        private readonly List<string> _completedFolders = new List<string>();
+
+        #endregion
+
         #region Constructors
 
         /// <summary>
@@ -33,6 +41,8 @@ namespace R34Downloader.Forms
             SettingsModel.IsApi = Properties.Settings.Default.IsApi;
             SettingsModel.UserId = Properties.Settings.Default.UserId;
             SettingsModel.ApiKey = Properties.Settings.Default.ApiKey;
+            SettingsModel.IsApiGg = Properties.Settings.Default.IsApiGg;
+            SettingsModel.GgApiKey = Properties.Settings.Default.GgApiKey;
             SettingsModel.BlacklistedTags = Properties.Settings.Default.BlacklistedTags;
             UpdateProfileSummary();
             SetStatusText("Welcome!");
@@ -127,64 +137,56 @@ namespace R34Downloader.Forms
             }
         }
 
-        private async void button2_Click(object sender, EventArgs e) // Download Button
+        private void button2_Click(object sender, EventArgs e) // Download Button
         {
             try
             {
                 var request = textBox1.Text.Replace(' ', '+').Replace("*", "%2a");
-                if (SettingsModel.IsApi)
+                var targets = new List<DownloadTarget>();
+                var failures = new List<string>();
+                CollectDownloadTargets(request, targets, failures);
+
+                if (failures.Count > 0)
                 {
-                    var countContent = R34ApiService.GetContentCount(request);
-                    if (countContent > 0)
-                    {
-                        if (folderBrowserDialog1.ShowDialog(this) != DialogResult.Cancel)
-                        {
-                            Properties.Settings.Default.Path = folderBrowserDialog1.SelectedPath;
-                            Properties.Settings.Default.Save();
-
-                            var downloadingForm = new DownloadingForm((ushort)countContent);
-                            downloadingForm.ShowDialog(this);
-
-                            if (SettingsModel.Limit > 0)
-                            {
-                                await RunDownloadAsync(
-                                    (path, tags, limit, progress, progress2) => R34ApiService.DownloadContent(path, tags, limit, progress, progress2),
-                                    request,
-                                    folderBrowserDialog1.SelectedPath);
-                            }
-                        }
-                    }
-                    else
-                    {
-                        MessageBox.Show("Nobody here but us chickens!", "Not Found", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    }
+                    MessageBox.Show(
+                        "Could not read these sites, so they were skipped:" + Environment.NewLine + Environment.NewLine + string.Join(Environment.NewLine, failures),
+                        "Some sites were skipped",
+                        MessageBoxButtons.OK,
+                        MessageBoxIcon.Warning);
                 }
-                else // If parsing method
+
+                if (targets.Count == 0)
                 {
-                    if (R34HtmlService.IsSomethingFound(request))
-                    {
-                        if (folderBrowserDialog1.ShowDialog(this) != DialogResult.Cancel)
-                        {
-                            Properties.Settings.Default.Path = folderBrowserDialog1.SelectedPath;
-                            Properties.Settings.Default.Save();
-
-                            var countContent = R34HtmlService.GetCountContent(request, R34HtmlService.GetMaxPid(request));
-                            var downloadingForm = countContent > 0 ? new DownloadingForm((ushort)countContent) : new DownloadingForm(ushort.MaxValue);
-                            downloadingForm.ShowDialog(this);
-
-                            if (SettingsModel.Limit > 0)
-                            {
-                                await RunDownloadAsync(
-                                    (path, tags, limit, progress, progress2) => R34HtmlService.DownloadContent(path, tags, limit, progress, progress2),
-                                    request,
-                                    folderBrowserDialog1.SelectedPath);
-                            }
-                        }
-                    }
-                    else
+                    SetStatusText("Search completed");
+                    if (failures.Count == 0)
                     {
                         MessageBox.Show("Nobody here but us chickens!", "Not Found", MessageBoxButtons.OK, MessageBoxIcon.Information);
                     }
+
+                    return;
+                }
+
+                if (folderBrowserDialog1.ShowDialog(this) == DialogResult.Cancel)
+                {
+                    return;
+                }
+
+                var selectedPath = folderBrowserDialog1.SelectedPath;
+                Properties.Settings.Default.Path = selectedPath;
+                Properties.Settings.Default.Save();
+
+                var downloadingForm = new DownloadingForm(GetSelectionMaximum(targets));
+                downloadingForm.ShowDialog(this);
+
+                if (SettingsModel.Limit <= 0)
+                {
+                    return;
+                }
+
+                // Every enabled site downloads at the same time.
+                foreach (var target in targets)
+                {
+                    _ = RunDownloadAsync(target.Download, target.Name, request, selectedPath, DownloadOptions.FromSettings());
                 }
             }
             catch (Exception exp)
@@ -192,6 +194,109 @@ namespace R34Downloader.Forms
                 SetStatusText("Download error");
                 MessageBox.Show(exp.Message, "Download error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
+        }
+
+        /// <summary>
+        /// Builds the list of sites that are switched on and have results for the tags.
+        /// </summary>
+        private void CollectDownloadTargets(string request, List<DownloadTarget> targets, List<string> failures)
+        {
+            SetStatusText("Searching...");
+
+            if (checkBoxSiteXxx.Checked)
+            {
+                TryCollect(failures, "rule34.xxx", () =>
+                {
+                    if (SettingsModel.IsApi)
+                    {
+                        var count = R34ApiService.GetContentCount(request);
+                        if (count > 0)
+                        {
+                            targets.Add(new DownloadTarget("xxx", count, R34ApiService.DownloadContent));
+                        }
+                    }
+                    else if (R34HtmlService.IsSomethingFound(request))
+                    {
+                        var count = R34HtmlService.GetCountContent(request, R34HtmlService.GetMaxPid(request));
+                        targets.Add(new DownloadTarget("xxx", count, R34HtmlService.DownloadContent));
+                    }
+                });
+            }
+
+            if (checkBoxSiteGg.Checked)
+            {
+                TryCollect(failures, "rule34.gg", () =>
+                {
+                    if (!R34GgService.IsSomethingFound(request))
+                    {
+                        return;
+                    }
+
+                    var count = R34GgService.GetContentCount(request);
+                    targets.Add(SettingsModel.IsApiGg
+                        ? new DownloadTarget("gg", count, R34GgService.DownloadContentViaApi)
+                        : new DownloadTarget("gg", count, R34GgService.DownloadContent));
+                });
+            }
+
+            if (checkBoxSiteUs.Checked)
+            {
+                TryCollect(failures, "rule34.us", () =>
+                {
+                    if (R34UsService.IsSomethingFound(request))
+                    {
+                        targets.Add(new DownloadTarget("us", R34UsService.GetContentCount(request), R34UsService.DownloadContent));
+                    }
+                });
+            }
+        }
+
+        private static void TryCollect(List<string> failures, string site, Action collect)
+        {
+            try
+            {
+                collect();
+            }
+            catch (Exception exp)
+            {
+                failures.Add(site + ": " + exp.Message);
+            }
+        }
+
+        /// <summary>
+        /// Returns the largest amount the selection dialog may offer, or the unlimited
+        /// value when one of the sites does not publish a result total.
+        /// </summary>
+        private static ushort GetSelectionMaximum(List<DownloadTarget> targets)
+        {
+            if (targets.Count == 0)
+            {
+                return 0;
+            }
+
+            if (targets.Any(target => target.Count <= 0))
+            {
+                return ushort.MaxValue;
+            }
+
+            var maximum = targets.Max(target => target.Count);
+            return maximum > ushort.MaxValue ? ushort.MaxValue : (ushort)maximum;
+        }
+
+        private sealed class DownloadTarget
+        {
+            public DownloadTarget(string name, int count, Action<string, string, ushort, DownloadOptions, IProgress<int>, IProgress<int>> download)
+            {
+                Name = name;
+                Count = count;
+                Download = download;
+            }
+
+            public string Name { get; private set; }
+
+            public int Count { get; private set; }
+
+            public Action<string, string, ushort, DownloadOptions, IProgress<int>, IProgress<int>> Download { get; private set; }
         }
 
         private void buttonPauseResume_Click(object sender, EventArgs e)
@@ -230,7 +335,9 @@ namespace R34Downloader.Forms
 
         private void UpdateProfileSummary()
         {
-            labelModeValue.Text = SettingsModel.IsApi ? "Official API" : "HTML page parser";
+            labelModeValue.Text = "xxx: " + (SettingsModel.IsApi ? "API" : "Parser")
+                + "  ·  gg: " + (SettingsModel.IsApiGg ? "API" : "Parser")
+                + "  ·  us: Parser";
             labelFileLimitValue.Text = SettingsModel.EnableFileSizeLimit && SettingsModel.MaxFileSizeMB > 0
                 ? SettingsModel.MaxFileSizeMB.ToString("0.##") + " MB per file"
                 : "No file size cap";
@@ -256,49 +363,98 @@ namespace R34Downloader.Forms
         #region Helpers
 
         private async Task RunDownloadAsync(
-            Action<string, string, ushort, IProgress<int>, IProgress<int>> downloadAction,
+            Action<string, string, ushort, DownloadOptions, IProgress<int>, IProgress<int>> downloadAction,
+            string siteName,
             string request,
-            string selectedPath)
+            string selectedPath,
+            DownloadOptions options)
         {
-            DownloadControlService.BeginDownload();
-            SetDownloadControls(isDownloading: true);
+            var sessionId = DownloadTracker.Start(siteName, options.Limit);
+            if (DownloadTracker.ActiveCount == 1)
+            {
+                DownloadControlService.BeginDownload();
+            }
 
             SetStatusText("Downloading content...");
-            toolStripProgressBar1.Maximum = SettingsModel.Limit;
-            toolStripProgressBar1.Value = 0;
+            UpdateDownloadUi();
 
-            var progress = new Progress<int>(SetProgressValue);
-            var progress2 = new Progress<int>(s =>
+            var progress = new Progress<int>(value =>
             {
-                SetProgressText(s, SettingsModel.Limit);
-                SetStatusText("Downloading content...");
+                DownloadTracker.Report(sessionId, value);
+                UpdateDownloadUi();
             });
 
             try
             {
                 await Task.Factory.StartNew(
-                    () => downloadAction(selectedPath, request, SettingsModel.Limit, progress, progress2),
+                    () => downloadAction(selectedPath, request, options.Limit, options, progress, progress),
                     TaskCreationOptions.LongRunning);
-
-                SetStatusText("Download completed");
-                if (MessageBox.Show("Download completed! Open the folder?", "Download completed", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
-                {
-                    Process.Start(selectedPath);
-                }
+            }
+            catch (Exception exp)
+            {
+                SetStatusText("Download error");
+                MessageBox.Show(exp.Message, "Download error", MessageBoxButtons.OK, MessageBoxIcon.Error);
             }
             finally
             {
-                DownloadControlService.Resume();
-                SetDownloadControls(isDownloading: false);
+                DownloadTracker.Finish(sessionId);
+                _completedFolders.Add(selectedPath);
+                UpdateDownloadUi();
+
+                if (!DownloadTracker.AnyActive)
+                {
+                    buttonPauseResume.Text = "Pause";
+                    DownloadControlService.Resume();
+                    ShowDownloadCompleted();
+                }
+                else
+                {
+                    SetStatusText(siteName + " finished — other downloads still running");
+                }
             }
         }
 
-        private void SetDownloadControls(bool isDownloading)
+        /// <summary>
+        /// Offers to open every folder touched by the downloads that just finished.
+        /// </summary>
+        private void ShowDownloadCompleted()
         {
-            button1.Enabled = !isDownloading;
-            button2.Enabled = !isDownloading;
-            buttonPauseResume.Enabled = isDownloading;
-            buttonPauseResume.Text = "Pause";
+            SetStatusText("Download completed");
+
+            var folders = _completedFolders.Distinct().ToArray();
+            _completedFolders.Clear();
+
+            if (MessageBox.Show("Download completed! Open the folder(s)?", "Download completed", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+            {
+                foreach (var folder in folders)
+                {
+                    Process.Start(folder);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Shows combined progress for every download that is currently running.
+        /// </summary>
+        private void UpdateDownloadUi()
+        {
+            InvokeOnUiThread(() =>
+            {
+                var anyActive = DownloadTracker.AnyActive;
+                var limitTotal = DownloadTracker.LimitTotal;
+                var processedTotal = DownloadTracker.ProcessedTotal;
+
+                button1.Enabled = !anyActive;
+                buttonPauseResume.Enabled = anyActive;
+                toolStripProgressBar1.Maximum = Math.Max(1, limitTotal);
+                toolStripProgressBar1.Value = Math.Min(toolStripProgressBar1.Maximum, processedTotal);
+                toolStripStatusLabel2.Text = processedTotal + " / " + limitTotal;
+
+                if (anyActive)
+                {
+                    toolStripStatusLabel1.Text = "Downloading: " + DownloadTracker.Describe();
+                }
+            });
         }
 
         /// <summary>
@@ -313,15 +469,6 @@ namespace R34Downloader.Forms
         private void SetProgressText(int current, int total)
         {
             InvokeOnUiThread(() => toolStripStatusLabel2.Text = current + " / " + total);
-        }
-
-        private void SetProgressValue(int value)
-        {
-            InvokeOnUiThread(() =>
-            {
-                var clampedValue = Math.Max(toolStripProgressBar1.Minimum, Math.Min(value, toolStripProgressBar1.Maximum));
-                toolStripProgressBar1.Value = clampedValue;
-            });
         }
 
         private void InvokeOnUiThread(Action update)

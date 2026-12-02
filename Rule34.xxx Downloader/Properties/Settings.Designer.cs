@@ -72,6 +72,30 @@ namespace R34Downloader.Properties {
         
         [global::System.Configuration.UserScopedSettingAttribute()]
         [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("False")]
+        public bool IsApiGg {
+            get {
+                return ((bool)(this["IsApiGg"]));
+            }
+            set {
+                this["IsApiGg"] = value;
+            }
+        }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
+        [global::System.Configuration.DefaultSettingValueAttribute("")]
+        public string GgApiKey {
+            get {
+                return ((string)(this["GgApiKey"]));
+            }
+            set {
+                this["GgApiKey"] = value;
+            }
+        }
+        
+        [global::System.Configuration.UserScopedSettingAttribute()]
+        [global::System.Diagnostics.DebuggerNonUserCodeAttribute()]
         [global::System.Configuration.DefaultSettingValueAttribute("ai_generated")]
         public string BlacklistedTags {
             get {

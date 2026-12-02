@@ -88,7 +88,7 @@ namespace R34Downloader.Services
         /// <param name="quantity">Quantity.</param>
         /// <param name="progress"><see cref="IProgress{T}"/></param>
         /// <param name="progress2"><see cref="IProgress{T}"/></param>
-        public static void DownloadContent(string path, string tags, ushort quantity, IProgress<int> progress, IProgress<int> progress2)
+        public static void DownloadContent(string path, string tags, ushort quantity, DownloadOptions options, IProgress<int> progress, IProgress<int> progress2)
         {
             var maxPages = quantity;
             ushort residue = PageSize;
@@ -110,7 +110,7 @@ namespace R34Downloader.Services
                     .Where(x => !string.IsNullOrEmpty(x))
                     .ToArray();
 
-                DownloadPosts(posts, path, pid, residue, maxPages, progress, progress2);
+                DownloadPosts(posts, path, pid, residue, maxPages, options, progress, progress2);
             }
         }
 
@@ -118,7 +118,7 @@ namespace R34Downloader.Services
 
         #region Helpers
 
-        private static void DownloadPosts(string[] posts, string path, int pid, int residue, int maxPages, IProgress<int> progress, IProgress<int> progress2)
+        private static void DownloadPosts(string[] posts, string path, int pid, int residue, int maxPages, DownloadOptions options, IProgress<int> progress, IProgress<int> progress2)
         {
             var maxPosts = posts.Length;
             if (maxPages - pid < PageSize)
@@ -159,7 +159,7 @@ namespace R34Downloader.Services
                 var imageNode = document.DocumentNode.SelectSingleNode("//meta[@property='og:image']");
 
 
-                if (videoNode != null && SettingsModel.Video)
+                if (videoNode != null && options.Video)
                 {
                     var videoUrl = videoNode.GetAttributeValue("src", null);
                     if (videoUrl != null)
@@ -184,11 +184,11 @@ namespace R34Downloader.Services
                         imageUrl = imageUrl.Substring(0, imageUrl.LastIndexOf('?'));
                         var filename = $"{id}{Path.GetExtension(imageUrl)}";
 
-                        if (filename.Contains(".gif") && SettingsModel.Gif)
+                        if (filename.Contains(".gif") && options.Gif)
                         {
                             DownloadService.Download(imageUrl, Path.Combine(path, "Gif", filename), id, "Gif");
                         }
-                        else if (!filename.Contains(".gif") && SettingsModel.Images)
+                        else if (!filename.Contains(".gif") && options.Images)
                         {
                             DownloadService.Download(imageUrl, Path.Combine(path, "Images", filename), id, "Image");
                         }

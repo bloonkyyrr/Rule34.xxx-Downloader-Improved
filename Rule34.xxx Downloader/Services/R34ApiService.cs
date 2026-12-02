@@ -88,7 +88,7 @@ namespace R34Downloader.Services
         /// <param name="quantity">Quantity.</param>
         /// <param name="progress"><see cref="IProgress{T}"/></param>
         /// <param name="progress2"><see cref="IProgress{T}"/></param>
-        public static void DownloadContent(string path, string tags, ushort quantity, IProgress<int> progress, IProgress<int> progress2)
+        public static void DownloadContent(string path, string tags, ushort quantity, DownloadOptions options, IProgress<int> progress, IProgress<int> progress2)
         {
             var maxPid = quantity <= PageSize ? 1 : quantity % PageSize == 0 ? quantity / PageSize - 1 : quantity / PageSize;
 
@@ -140,16 +140,16 @@ namespace R34Downloader.Services
 
                     if (url != null)
                     {
-                        if ((fileExtension == ".mp4" || fileExtension == ".webm") && SettingsModel.Video)
+                        if ((fileExtension == ".mp4" || fileExtension == ".webm") && options.Video)
                         {
                             var sampleUrl = doc.DocumentElement?.ChildNodes[i].Attributes?.GetNamedItem("sample_url")?.Value ?? url;
                             DownloadService.Download(sampleUrl, Path.Combine(path, "Video", filename), id, "Video");
                         }
-                        else if (fileExtension == ".gif" && SettingsModel.Gif)
+                        else if (fileExtension == ".gif" && options.Gif)
                         {
                             DownloadService.Download(url, Path.Combine(path, "Gif", filename), id, "Gif");
                         }
-                        else if (fileExtension != ".mp4" && fileExtension != ".webm" && fileExtension != ".gif" && SettingsModel.Images)
+                        else if (fileExtension != ".mp4" && fileExtension != ".webm" && fileExtension != ".gif" && options.Images)
                         {
                             DownloadService.Download(url, Path.Combine(path, "Images", filename), id, "Image");
                         }

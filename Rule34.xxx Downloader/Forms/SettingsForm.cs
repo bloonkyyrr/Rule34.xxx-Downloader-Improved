@@ -34,8 +34,18 @@ namespace R34Downloader.Forms
                 radioButton2.Checked = true;
             }
 
+            if (SettingsModel.IsApiGg)
+            {
+                radioButtonGgApi.Checked = true;
+            }
+            else
+            {
+                radioButtonGgParser.Checked = true;
+            }
+
             textBox1.Text = SettingsModel.UserId;
             textBox2.Text = SettingsModel.ApiKey;
+            textBoxGgApiKey.Text = SettingsModel.GgApiKey;
             textBoxBlacklistedTags.Text = SettingsModel.BlacklistedTags ?? string.Empty;
             checkBoxFileSizeLimit.Checked = SettingsModel.EnableFileSizeLimit;
             numericUpDownFileSizeMB.Value = (decimal)SettingsModel.MaxFileSizeMB;
@@ -48,6 +58,19 @@ namespace R34Downloader.Forms
             {
                 SettingsModel.IsApi = radioButton1.Checked;
             }
+        }
+
+        private void radioButtonGg_CheckedChanged(object sender, EventArgs e)
+        {
+            if (((RadioButton)sender).Checked)
+            {
+                SettingsModel.IsApiGg = radioButtonGgApi.Checked;
+            }
+        }
+
+        private void textBoxGgApiKey_TextChanged(object sender, EventArgs e)
+        {
+            SettingsModel.GgApiKey = textBoxGgApiKey.Text;
         }
 
         private void textBox1_TextChanged(object sender, EventArgs e)
@@ -65,6 +88,8 @@ namespace R34Downloader.Forms
             Properties.Settings.Default.IsApi = SettingsModel.IsApi;
             Properties.Settings.Default.UserId = SettingsModel.UserId;
             Properties.Settings.Default.ApiKey = SettingsModel.ApiKey;
+            Properties.Settings.Default.IsApiGg = SettingsModel.IsApiGg;
+            Properties.Settings.Default.GgApiKey = SettingsModel.GgApiKey;
             Properties.Settings.Default.BlacklistedTags = SettingsModel.BlacklistedTags ?? string.Empty;
             Properties.Settings.Default.Save();
             Close();
