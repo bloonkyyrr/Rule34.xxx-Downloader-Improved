@@ -2,7 +2,7 @@
 
 fork from DaxEleven
 
-A Windows desktop app for downloading content from **rule34.xxx**, **rule34.gg**, **rule34.us** and **rule34.world**. It saves images, GIF animations and videos, and can search and download from all four sites **at the same time** instead of one after another.
+A Windows desktop app for downloading content from **rule34.xxx**, **rule34.gg**, **rule34.us**, **rule34.world** and **rule34archive.com**. It saves images, GIF animations and videos, and can search and download from all five sites **at the same time** instead of one after another.
 
 ### Download: Is in Latest Releases
 
@@ -12,8 +12,8 @@ A Windows desktop app for downloading content from **rule34.xxx**, **rule34.gg**
 
 ## Features
 
-- **Four sites, one button.** Tick the sites you want under `Download from` (rule34.xxx is on by default), type your tags and press **Download**. Every ticked site runs in parallel; a site that fails or has no results is reported and the others keep going.
-- **API or HTML parsing per site.** rule34.xxx can use the official API (recommended) or the HTML parser as a fallback. rule34.gg can use its API with an `X-API-Key` or the HTML parser. rule34.us is parser only. rule34.world uses its JSON API (no authentication required).
+- **Five sites, one button.** Tick the sites you want under `Download from` (rule34.xxx is on by default), type your tags and press **Download**. Every ticked site runs in parallel; a site that fails or has no results is reported and the others keep going.
+- **API or HTML parsing per site.** rule34.xxx can use the official API (recommended) or the HTML parser as a fallback. rule34.gg can use its API with an `X-API-Key` or the HTML parser. rule34.us is parser only. rule34.world and rule34archive.com use their JSON API (no authentication required).
 - **Bulk download.** Posts are fetched and saved several at a time instead of one by one, and downloads are no longer padded with fixed per-post delays. The number of posts handled simultaneously is set in Settings (1–8, default 4).
 - **Fast search.** A search asks each site for its result count once, so you get the count immediately and only the listing you actually download is fetched.
 - **Media selection.** Choose a result limit, or "Download every available post", and pick whether images, GIF animations and video are included. Excluded formats are skipped and do not count toward the total.

@@ -103,6 +103,7 @@
     <Compile Include="Services\R34HtmlService.cs" />
     <Compile Include="Services\R34UsService.cs" />
     <Compile Include="Services\R34WorldService.cs" />
+    <Compile Include="Services\R34ArchiveService.cs" />
     <Compile Include="Services\SitePageLoader.cs" />
     <Compile Include="Services\PostMediaSaver.cs" />
     <Compile Include="Services\TagBlacklistService.cs" />

@@ -257,6 +257,18 @@ namespace R34Downloader.Forms
                     }
                 });
             }
+
+            if (checkBoxSiteArchive.Checked)
+            {
+                TryCollect(failures, "rule34archive.com", () =>
+                {
+                    var count = R34ArchiveService.GetSearchCount(request);
+                    if (count >= 0)
+                    {
+                        targets.Add(new DownloadTarget("archive", count, R34ArchiveService.DownloadContent));
+                    }
+                });
+            }
         }
 
         private static void TryCollect(List<string> failures, string site, Action collect)
@@ -346,7 +358,8 @@ namespace R34Downloader.Forms
             labelModeValue.Text = "xxx: " + (SettingsModel.IsApi ? "API" : "Parser")
                 + "  ·  gg: " + (SettingsModel.IsApiGg ? "API" : "Parser")
                 + "  ·  us: Parser"
-                + "  ·  world: API";
+                + "  ·  world: API"
+                + "  ·  archive: API";
             labelFileLimitValue.Text = SettingsModel.EnableFileSizeLimit && SettingsModel.MaxFileSizeMB > 0
                 ? SettingsModel.MaxFileSizeMB.ToString("0.##") + " MB per file"
                 : "No file size cap";

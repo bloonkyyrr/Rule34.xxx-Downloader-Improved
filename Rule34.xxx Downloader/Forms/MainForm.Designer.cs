@@ -26,6 +26,7 @@ namespace R34Downloader.Forms
             this.checkBoxSiteGg = new System.Windows.Forms.CheckBox();
             this.checkBoxSiteUs = new System.Windows.Forms.CheckBox();
             this.checkBoxSiteWorld = new System.Windows.Forms.CheckBox();
+            this.checkBoxSiteArchive = new System.Windows.Forms.CheckBox();
             this.buttonPauseResume = UiTheme.CreateButton("Pause");
             this.statusStrip1 = new System.Windows.Forms.StatusStrip();
             this.toolStripStatusLabel1 = new System.Windows.Forms.ToolStripStatusLabel();
@@ -170,15 +171,18 @@ namespace R34Downloader.Forms
             this.checkBoxSiteGg.Text = "rule34.gg";
             this.checkBoxSiteUs.Text = "rule34.us";
             this.checkBoxSiteWorld.Text = "rule34.world";
+            this.checkBoxSiteArchive.Text = "rule34archive.com";
             UiTheme.StyleCheckBox(this.checkBoxSiteXxx);
             UiTheme.StyleCheckBox(this.checkBoxSiteGg);
             UiTheme.StyleCheckBox(this.checkBoxSiteUs);
             UiTheme.StyleCheckBox(this.checkBoxSiteWorld);
+            UiTheme.StyleCheckBox(this.checkBoxSiteArchive);
             siteActions.Controls.Add(siteActionsLabel);
             siteActions.Controls.Add(this.checkBoxSiteXxx);
             siteActions.Controls.Add(this.checkBoxSiteGg);
             siteActions.Controls.Add(this.checkBoxSiteUs);
             siteActions.Controls.Add(this.checkBoxSiteWorld);
+            siteActions.Controls.Add(this.checkBoxSiteArchive);
 
             utilities.BackColor = UiTheme.Surface;
             utilities.Dock = System.Windows.Forms.DockStyle.Fill;
@@ -333,6 +337,7 @@ namespace R34Downloader.Forms
         private System.Windows.Forms.CheckBox checkBoxSiteGg;
         private System.Windows.Forms.CheckBox checkBoxSiteUs;
         private System.Windows.Forms.CheckBox checkBoxSiteWorld;
+        private System.Windows.Forms.CheckBox checkBoxSiteArchive;
         private System.Windows.Forms.Button buttonPauseResume;
         private System.Windows.Forms.StatusStrip statusStrip1;
         private System.Windows.Forms.LinkLabel linkLabel1;
