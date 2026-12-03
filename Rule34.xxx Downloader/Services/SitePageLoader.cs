@@ -128,6 +128,50 @@ namespace R34Downloader.Services
         }
 
         /// <summary>
+        /// Posts a JSON document and returns the response body, retrying transient failures.
+        /// </summary>
+        public static string PostJson(string url, string body)
+        {
+            for (var attempt = 1; ; attempt++)
+            {
+                DownloadControlService.WaitIfPaused();
+
+                try
+                {
+                    using (var request = new HttpRequestMessage(HttpMethod.Post, url))
+                    {
+                        request.Content = new StringContent(body ?? string.Empty, System.Text.Encoding.UTF8, "application/json");
+
+                        using (var response = JsonClient.SendAsync(request).GetAwaiter().GetResult())
+                        {
+                            var statusCode = (int)response.StatusCode;
+                            if (statusCode == 408 || statusCode == 429 || statusCode >= 500)
+                            {
+                                DownloadControlService.ReportRetry("Temporary API issue; retrying...");
+                                var retryDelay = statusCode == 429 ? GetRetryDelay(response, attempt) : GetBackoff(attempt);
+                                Delay(retryDelay);
+                                continue;
+                            }
+
+                            response.EnsureSuccessStatusCode();
+                            return response.Content.ReadAsStringAsync().GetAwaiter().GetResult();
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    if (!IsTransientNetworkException(ex))
+                    {
+                        throw;
+                    }
+
+                    DownloadControlService.ReportRetry("Temporary API issue; retrying...");
+                    Delay(GetBackoff(attempt));
+                }
+            }
+        }
+
+        /// <summary>
         /// Pause-aware delay used to pace requests between posts.
         /// </summary>
         public static void Delay(int milliseconds)
