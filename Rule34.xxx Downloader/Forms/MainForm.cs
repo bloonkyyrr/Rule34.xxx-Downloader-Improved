@@ -106,21 +106,13 @@ namespace R34Downloader.Forms
                 }
                 else // If parsing method
                 {
-                    if (R34HtmlService.IsSomethingFound(request))
+                    var countContent = R34HtmlService.GetSearchCount(request);
+                    if (countContent >= 0)
                     {
-                        var countContent = R34HtmlService.GetCountContent(request, R34HtmlService.GetMaxPid(request));
-                        if (countContent > 0)
+                        SetStatusText("Search completed");
+                        if (MessageBox.Show(countContent + " results found. Open in a browser?", "Searching results", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
                         {
-                            SetStatusText("Search completed");
-                            if (MessageBox.Show(countContent + " results found. Open in a browser?", "Searching results", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
-                            {
-                                Process.Start("https://rule34.xxx/index.php?page=post&s=list&tags=" + request);
-                            }
-                        }
-                        else
-                        {
-                            SetStatusText("Search completed");
-                            MessageBox.Show("Unable to search this deep in temporarily (error on site)", "Search error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                            Process.Start("https://rule34.xxx/index.php?page=post&s=list&tags=" + request);
                         }
                     }
                     else
@@ -215,10 +207,13 @@ namespace R34Downloader.Forms
                             targets.Add(new DownloadTarget("xxx", count, R34ApiService.DownloadContent));
                         }
                     }
-                    else if (R34HtmlService.IsSomethingFound(request))
+                    else
                     {
-                        var count = R34HtmlService.GetCountContent(request, R34HtmlService.GetMaxPid(request));
-                        targets.Add(new DownloadTarget("xxx", count, R34HtmlService.DownloadContent));
+                        var count = R34HtmlService.GetSearchCount(request);
+                        if (count >= 0)
+                        {
+                            targets.Add(new DownloadTarget("xxx", count, R34HtmlService.DownloadContent));
+                        }
                     }
                 });
             }
@@ -227,12 +222,12 @@ namespace R34Downloader.Forms
             {
                 TryCollect(failures, "rule34.gg", () =>
                 {
-                    if (!R34GgService.IsSomethingFound(request))
+                    var count = R34GgService.GetSearchCount(request);
+                    if (count < 0)
                     {
                         return;
                     }
 
-                    var count = R34GgService.GetContentCount(request);
                     targets.Add(SettingsModel.IsApiGg
                         ? new DownloadTarget("gg", count, R34GgService.DownloadContentViaApi)
                         : new DownloadTarget("gg", count, R34GgService.DownloadContent));
@@ -243,9 +238,10 @@ namespace R34Downloader.Forms
             {
                 TryCollect(failures, "rule34.us", () =>
                 {
-                    if (R34UsService.IsSomethingFound(request))
+                    var count = R34UsService.GetSearchCount(request);
+                    if (count >= 0)
                     {
-                        targets.Add(new DownloadTarget("us", R34UsService.GetContentCount(request), R34UsService.DownloadContent));
+                        targets.Add(new DownloadTarget("us", count, R34UsService.DownloadContent));
                     }
                 });
             }

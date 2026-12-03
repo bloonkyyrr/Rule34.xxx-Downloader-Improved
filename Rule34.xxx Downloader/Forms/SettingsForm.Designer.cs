@@ -27,6 +27,7 @@ namespace R34Downloader.Forms
             this.textBox1 = new System.Windows.Forms.TextBox();
             this.label1 = UiTheme.CreateLabel("USER ID", 8F, true, UiTheme.Muted);
             this.numericUpDownFileSizeMB = new System.Windows.Forms.NumericUpDown();
+            this.numericUpDownParallel = new System.Windows.Forms.NumericUpDown();
             this.checkBoxFileSizeLimit = new System.Windows.Forms.CheckBox();
             this.labelFileSizeMB = UiTheme.CreateLabel("MB", 8F, false, UiTheme.Muted);
             this.labelBlacklistedTags = UiTheme.CreateLabel("Space-separated tags to skip", 8F, false, UiTheme.Muted);
@@ -67,9 +68,15 @@ namespace R34Downloader.Forms
             var sizeHint = UiTheme.CreateLabel("Skip files larger than the limit.", 8F, false, UiTheme.Muted);
             var sizeControls = new System.Windows.Forms.FlowLayoutPanel();
 
+            var speedCard = CreateCardLayout(3);
+            var speedTitle = UiTheme.CreateLabel("DOWNLOAD SPEED", 8F, true, UiTheme.Muted);
+            var speedHint = UiTheme.CreateLabel("Posts fetched and saved at the same time.", 8F, false, UiTheme.Muted);
+            var speedControls = new System.Windows.Forms.FlowLayoutPanel();
+
             var footer = new System.Windows.Forms.TableLayoutPanel();
 
             ((System.ComponentModel.ISupportInitialize)(this.numericUpDownFileSizeMB)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.numericUpDownParallel)).BeginInit();
             this.SuspendLayout();
 
             root.BackColor = UiTheme.Canvas;
@@ -124,8 +131,9 @@ namespace R34Downloader.Forms
             rightColumn.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
             rightColumn.Margin = new System.Windows.Forms.Padding(0);
             rightColumn.ColumnCount = 1;
-            rightColumn.RowCount = 2;
+            rightColumn.RowCount = 3;
             rightColumn.ColumnStyles.Add(new System.Windows.Forms.ColumnStyle(System.Windows.Forms.SizeType.Percent, 100F));
+            rightColumn.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
             rightColumn.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
             rightColumn.RowStyles.Add(new System.Windows.Forms.RowStyle(System.Windows.Forms.SizeType.AutoSize));
 
@@ -268,8 +276,40 @@ namespace R34Downloader.Forms
             sizeCard.Controls.Add(sizeHint, 0, 1);
             sizeCard.Controls.Add(sizeControls, 0, 2);
 
+            // Download speed card
+            speedCard.Margin = new System.Windows.Forms.Padding(4, 0, 0, 6);
+            speedTitle.AutoSize = false;
+            speedTitle.Dock = System.Windows.Forms.DockStyle.Fill;
+            speedTitle.Height = 18;
+            speedHint.AutoSize = false;
+            speedHint.Dock = System.Windows.Forms.DockStyle.Fill;
+            speedHint.Height = 18;
+            speedControls.BackColor = UiTheme.Surface;
+            speedControls.Dock = System.Windows.Forms.DockStyle.Top;
+            speedControls.AutoSize = true;
+            speedControls.AutoSizeMode = System.Windows.Forms.AutoSizeMode.GrowAndShrink;
+            speedControls.FlowDirection = System.Windows.Forms.FlowDirection.LeftToRight;
+            speedControls.WrapContents = false;
+            speedControls.Margin = new System.Windows.Forms.Padding(0);
+            this.numericUpDownParallel.Minimum = 1;
+            this.numericUpDownParallel.Maximum = 8;
+            this.numericUpDownParallel.Value = 4;
+            this.numericUpDownParallel.Size = new System.Drawing.Size(56, 22);
+            this.numericUpDownParallel.BackColor = UiTheme.Raised;
+            this.numericUpDownParallel.ForeColor = UiTheme.Text;
+            this.numericUpDownParallel.Font = new System.Drawing.Font("Segoe UI", 8F);
+            this.numericUpDownParallel.BorderStyle = System.Windows.Forms.BorderStyle.FixedSingle;
+            this.numericUpDownParallel.Margin = new System.Windows.Forms.Padding(0, 4, 6, 0);
+            this.numericUpDownParallel.ValueChanged += new System.EventHandler(this.numericUpDownParallel_ValueChanged);
+            speedControls.Controls.Add(this.numericUpDownParallel);
+            speedControls.Controls.Add(UiTheme.CreateLabel("posts at once", 8F, false, UiTheme.Muted));
+            speedCard.Controls.Add(speedTitle, 0, 0);
+            speedCard.Controls.Add(speedHint, 0, 1);
+            speedCard.Controls.Add(speedControls, 0, 2);
+
             rightColumn.Controls.Add(blacklistCard, 0, 0);
             rightColumn.Controls.Add(sizeCard, 0, 1);
+            rightColumn.Controls.Add(speedCard, 0, 2);
 
             content.Controls.Add(leftColumn, 0, 0);
             content.Controls.Add(rightColumn, 1, 0);
@@ -310,6 +350,7 @@ namespace R34Downloader.Forms
             this.Text = "Settings";
             this.Load += new System.EventHandler(this.SettingsForm_Load);
             ((System.ComponentModel.ISupportInitialize)(this.numericUpDownFileSizeMB)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.numericUpDownParallel)).EndInit();
             this.ResumeLayout(false);
         }
 
@@ -388,6 +429,7 @@ namespace R34Downloader.Forms
         private System.Windows.Forms.TextBox textBoxGgApiKey;
         private System.Windows.Forms.Label labelGgApiKey;
         private System.Windows.Forms.NumericUpDown numericUpDownFileSizeMB;
+        private System.Windows.Forms.NumericUpDown numericUpDownParallel;
         private System.Windows.Forms.CheckBox checkBoxFileSizeLimit;
         private System.Windows.Forms.Label labelFileSizeMB;
         private System.Windows.Forms.Label labelBlacklistedTags;

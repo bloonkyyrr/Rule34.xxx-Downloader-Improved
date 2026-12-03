@@ -51,6 +51,28 @@ namespace R34Downloader.Services
         }
 
         /// <summary>
+        /// Returns the amount of content for the tags from a single listing load,
+        /// or -1 when nothing is found.
+        /// </summary>
+        public static int GetSearchCount(string tags)
+        {
+            var document = SitePageLoader.Load($"{SiteUrl}index.php?r=posts/index&q={tags}", SiteUrl);
+            if (ExtractPostIds(document).Length == 0)
+            {
+                return -1;
+            }
+
+            var lastPage = GetLastPage(document);
+            if (lastPage < 0)
+            {
+                return 0;
+            }
+
+            var count = (lastPage + 1L) * PageSize;
+            return count > ushort.MaxValue ? ushort.MaxValue : (int)count;
+        }
+
+        /// <summary>
         /// Downloads the specified content in the specified quantity.
         /// </summary>
         public static void DownloadContent(string path, string tags, ushort quantity, DownloadOptions options, IProgress<int> progress, IProgress<int> progress2)
@@ -67,28 +89,32 @@ namespace R34Downloader.Services
                     break;
                 }
 
-                foreach (var postId in postIds)
-                {
-                    if (processed >= quantity)
+                var batch = postIds.Take(quantity - processed).ToArray();
+                var processedBefore = processed;
+
+                BulkDownloader.ForEach(
+                    batch,
+                    options.Parallelism,
+                    postId => DownloadParsedPost(path, postId, options),
+                    completed =>
                     {
-                        break;
-                    }
+                        var status = processedBefore + completed;
+                        progress.Report(status);
+                        progress2.Report(status);
+                    });
 
-                    DownloadControlService.WaitIfPaused();
-
-                    DownloadParsedPost(path, postId, options);
-
-                    processed++;
-                    progress.Report(processed);
-                    progress2.Report(processed);
-                    SitePageLoader.Delay(400);
-                }
+                processed += batch.Length;
             }
         }
 
         private static string[] GetPostIds(string tags, int page)
         {
             var document = SitePageLoader.Load($"{SiteUrl}index.php?r=posts/index&q={tags}&page={page}", SiteUrl);
+            return ExtractPostIds(document);
+        }
+
+        private static string[] ExtractPostIds(HtmlDocument document)
+        {
             var nodes = document.DocumentNode.SelectNodes("//a[@id]");
             if (nodes == null)
             {
@@ -117,6 +143,11 @@ namespace R34Downloader.Services
         private static int GetLastPage(string tags)
         {
             var document = SitePageLoader.Load($"{SiteUrl}index.php?r=posts/index&q={tags}", SiteUrl);
+            return GetLastPage(document);
+        }
+
+        private static int GetLastPage(HtmlDocument document)
+        {
             var nodes = document.DocumentNode.SelectNodes("//a[contains(@href,'page=')]");
             if (nodes == null)
             {

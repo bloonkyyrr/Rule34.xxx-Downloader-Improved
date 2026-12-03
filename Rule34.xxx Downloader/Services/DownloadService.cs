@@ -145,7 +145,7 @@ namespace R34Downloader.Services
                                 if (SettingsModel.EnableFileSizeLimit && SettingsModel.MaxFileSizeMB > 0 && fileSizeMBCheck > SettingsModel.MaxFileSizeMB)
                                 {
                                     // Skipped oversized files still issue a request, so pace them too.
-                                    PauseAwareDelay(500);
+                                    PauseAwareDelay(150);
                                     stopwatch.Stop();
                                     if (!string.IsNullOrEmpty(id) && !string.IsNullOrEmpty(type))
                                     {
@@ -212,7 +212,7 @@ namespace R34Downloader.Services
                             File.Move(temporaryFilePath, filePath);
                             status = "Downloaded";
                             // Keep consecutive downloads and skipped oversized files from flooding the host.
-                            PauseAwareDelay(500);
+                            PauseAwareDelay(150);
                             break; // Success
                         }
                     }

@@ -119,45 +119,59 @@ namespace R34Downloader.Services
                 }
 
                 var postCount = quantity - pid * PageSize < PageSize ? quantity - pid * PageSize : PageSize;
+                if (postCount <= 0)
+                {
+                    continue;
+                }
+
+                var indices = new int[postCount];
                 for (var i = 0; i < postCount; i++)
                 {
-                    DownloadControlService.WaitIfPaused();
+                    indices[i] = i;
+                }
 
-                    var url = doc.DocumentElement?.ChildNodes[i].Attributes?.GetNamedItem("file_url")?.Value;
-                    var fileExtension = Path.GetExtension(url);
-                    var id = doc.DocumentElement?.ChildNodes[i].Attributes?.GetNamedItem("id")?.Value;
-                    var filename = id + fileExtension;
-
-                    // Skip posts that include any tags listed in Settings.
-                    var tagsAttribute = doc.DocumentElement?.ChildNodes[i].Attributes?.GetNamedItem("tags")?.Value;
-                    if (!string.IsNullOrEmpty(tagsAttribute) && TagBlacklistService.ContainsBlacklistedTags(tagsAttribute))
+                var pageOffset = pid * PageSize;
+                BulkDownloader.ForEach(
+                    indices,
+                    options.Parallelism,
+                    i => DownloadPost(doc, i, path, options),
+                    completed =>
                     {
-                        var skippedStatus = pid * 100 + i + 1;
-                        progress.Report(skippedStatus);
-                        progress2.Report(skippedStatus);
-                        continue;
-                    }
+                        var reportStatus = pageOffset + completed;
+                        progress.Report(reportStatus);
+                        progress2.Report(reportStatus);
+                    });
+            }
+        }
 
-                    if (url != null)
-                    {
-                        if ((fileExtension == ".mp4" || fileExtension == ".webm") && options.Video)
-                        {
-                            var sampleUrl = doc.DocumentElement?.ChildNodes[i].Attributes?.GetNamedItem("sample_url")?.Value ?? url;
-                            DownloadService.Download(sampleUrl, Path.Combine(path, "Video", filename), id, "Video");
-                        }
-                        else if (fileExtension == ".gif" && options.Gif)
-                        {
-                            DownloadService.Download(url, Path.Combine(path, "Gif", filename), id, "Gif");
-                        }
-                        else if (fileExtension != ".mp4" && fileExtension != ".webm" && fileExtension != ".gif" && options.Images)
-                        {
-                            DownloadService.Download(url, Path.Combine(path, "Images", filename), id, "Image");
-                        }
-                    }
+        private static void DownloadPost(XmlDocument doc, int i, string path, DownloadOptions options)
+        {
+            var url = doc.DocumentElement?.ChildNodes[i].Attributes?.GetNamedItem("file_url")?.Value;
+            var fileExtension = Path.GetExtension(url);
+            var id = doc.DocumentElement?.ChildNodes[i].Attributes?.GetNamedItem("id")?.Value;
+            var filename = id + fileExtension;
 
-                    var reportStatus = pid * 100 + i + 1;
-                    progress.Report(reportStatus);
-                    progress2.Report(reportStatus);
+            // Skip posts that include any tags listed in Settings.
+            var tagsAttribute = doc.DocumentElement?.ChildNodes[i].Attributes?.GetNamedItem("tags")?.Value;
+            if (!string.IsNullOrEmpty(tagsAttribute) && TagBlacklistService.ContainsBlacklistedTags(tagsAttribute))
+            {
+                return;
+            }
+
+            if (url != null)
+            {
+                if ((fileExtension == ".mp4" || fileExtension == ".webm") && options.Video)
+                {
+                    var sampleUrl = doc.DocumentElement?.ChildNodes[i].Attributes?.GetNamedItem("sample_url")?.Value ?? url;
+                    DownloadService.Download(sampleUrl, Path.Combine(path, "Video", filename), id, "Video");
+                }
+                else if (fileExtension == ".gif" && options.Gif)
+                {
+                    DownloadService.Download(url, Path.Combine(path, "Gif", filename), id, "Gif");
+                }
+                else if (fileExtension != ".mp4" && fileExtension != ".webm" && fileExtension != ".gif" && options.Images)
+                {
+                    DownloadService.Download(url, Path.Combine(path, "Images", filename), id, "Image");
                 }
             }
         }

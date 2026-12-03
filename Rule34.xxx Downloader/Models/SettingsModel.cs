@@ -64,5 +64,10 @@ namespace R34Downloader.Models
         /// Space-separated tags that should not be downloaded.
         /// </summary>
         public static string BlacklistedTags { get; set; } = "ai_generated";
+
+        /// <summary>
+        /// Amount of posts fetched and saved at the same time.
+        /// </summary>
+        public static int ParallelDownloads { get; set; } = 4;
     }
 }

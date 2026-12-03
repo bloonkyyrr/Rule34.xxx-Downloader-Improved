@@ -81,6 +81,37 @@ namespace R34Downloader.Services
         }
 
         /// <summary>
+        /// Returns the amount of content for the tags from a single listing load,
+        /// or -1 when nothing is found.
+        /// </summary>
+        public static int GetSearchCount(string tags)
+        {
+            var document = LoadHtmlDocument($"{ContentUrl}{tags}");
+            var nodes = document.DocumentNode.SelectNodes("//div[@class='content']//span[@class='thumb']/a");
+            if (nodes == null || nodes.Count == 0)
+            {
+                return -1;
+            }
+
+            var lastPageNode = document.DocumentNode.SelectSingleNode("//div[@class='pagination']//a[@alt='last page']");
+            var lastPageHref = lastPageNode?.GetAttributeValue("href", null);
+            if (string.IsNullOrEmpty(lastPageHref))
+            {
+                return nodes.Count;
+            }
+
+            int pid;
+            if (!int.TryParse(lastPageHref.Substring(lastPageHref.LastIndexOf('=') + 1), out pid) || pid <= 0)
+            {
+                return nodes.Count;
+            }
+
+            var lastPage = LoadHtmlDocument($"{ContentUrl}{tags}&pid={pid}");
+            var lastPageNodes = lastPage.DocumentNode.SelectNodes("//div[@class='content']//span[@class='thumb']/a");
+            return pid + (lastPageNodes?.Count ?? 0);
+        }
+
+        /// <summary>
         /// Downloads the specified content in the specified quantity.
         /// </summary>
         /// <param name="path">Path to save files.</param>
@@ -130,76 +161,82 @@ namespace R34Downloader.Services
                 maxPosts = residue;
             }
 
+            if (maxPosts <= 0)
+            {
+                return;
+            }
+
+            var indices = new int[maxPosts];
             for (var i = 0; i < maxPosts; i++)
             {
-                DownloadControlService.WaitIfPaused();
+                indices[i] = i;
+            }
 
-                var postId = ExtractPostId(posts[i]);
-                if (IsPostAlreadyDownloaded(path, postId))
+            BulkDownloader.ForEach(
+                indices,
+                options.Parallelism,
+                i => DownloadPost(posts[i], path, options),
+                completed =>
                 {
-                    var skippedStatus = pid + i + 1;
-                    progress.Report(skippedStatus);
-                    progress2.Report(skippedStatus);
-                    continue;
-                }
+                    var reportStatus = pid + completed;
+                    progress.Report(reportStatus);
+                    progress2.Report(reportStatus);
+                });
+        }
 
-                var document = LoadHtmlDocument($"https://rule34.xxx/{posts[i]}");
+        private static void DownloadPost(string post, string path, DownloadOptions options)
+        {
+            var postId = ExtractPostId(post);
+            if (IsPostAlreadyDownloaded(path, postId))
+            {
+                return;
+            }
 
-                var postTags = ExtractPostTags(document);
-                if (TagBlacklistService.ContainsBlacklistedTags(postTags))
+            var document = LoadHtmlDocument($"https://rule34.xxx/{post}");
+
+            var postTags = ExtractPostTags(document);
+            if (TagBlacklistService.ContainsBlacklistedTags(postTags))
+            {
+                return;
+            }
+
+            var videoNode = document.DocumentNode.SelectSingleNode("//video[@id='gelcomVideoPlayer']/source");
+            var imageNode = document.DocumentNode.SelectSingleNode("//meta[@property='og:image']");
+
+            if (videoNode != null && options.Video)
+            {
+                var videoUrl = videoNode.GetAttributeValue("src", null);
+                if (videoUrl != null)
                 {
-                    var skippedStatus = pid + i + 1;
-                    progress.Report(skippedStatus);
-                    progress2.Report(skippedStatus);
-                    PauseAwareDelay(500);
-                    continue;
-                }
-
-                var videoNode = document.DocumentNode.SelectSingleNode("//video[@id='gelcomVideoPlayer']/source");
-                var imageNode = document.DocumentNode.SelectSingleNode("//meta[@property='og:image']");
-
-
-                if (videoNode != null && options.Video)
-                {
-                    var videoUrl = videoNode.GetAttributeValue("src", null);
-                    if (videoUrl != null)
+                    var filename = Path.GetFileName(videoUrl);
+                    var questionMarkIndex = filename.IndexOf('?');
+                    var id = questionMarkIndex > 0 ? filename.Substring(0, questionMarkIndex) : filename;
+                    if (questionMarkIndex > 0)
                     {
-                        var filename = Path.GetFileName(videoUrl);
-                        var questionMarkIndex = filename.IndexOf('?');
-                        var id = questionMarkIndex > 0 ? filename.Substring(0, questionMarkIndex) : filename;
-                        if (questionMarkIndex > 0)
-                        {
-                            filename = Path.GetFileName(filename.Substring(0, questionMarkIndex));
-                        }
+                        filename = Path.GetFileName(filename.Substring(0, questionMarkIndex));
+                    }
 
-                        DownloadService.Download(videoUrl, Path.Combine(path, "Video", filename), id, "Video");
+                    DownloadService.Download(videoUrl, Path.Combine(path, "Video", filename), id, "Video");
+                }
+            }
+            else
+            {
+                var imageUrl = imageNode?.GetAttributeValue("content", null);
+                if (imageUrl != null)
+                {
+                    var id = imageUrl.Split('?')[1];
+                    imageUrl = imageUrl.Substring(0, imageUrl.LastIndexOf('?'));
+                    var filename = $"{id}{Path.GetExtension(imageUrl)}";
+
+                    if (filename.Contains(".gif") && options.Gif)
+                    {
+                        DownloadService.Download(imageUrl, Path.Combine(path, "Gif", filename), id, "Gif");
+                    }
+                    else if (!filename.Contains(".gif") && options.Images)
+                    {
+                        DownloadService.Download(imageUrl, Path.Combine(path, "Images", filename), id, "Image");
                     }
                 }
-                else
-                {
-                    var imageUrl = imageNode?.GetAttributeValue("content", null);
-                    if (imageUrl != null)
-                    {
-                        var id = imageUrl.Split('?')[1];
-                        imageUrl = imageUrl.Substring(0, imageUrl.LastIndexOf('?'));
-                        var filename = $"{id}{Path.GetExtension(imageUrl)}";
-
-                        if (filename.Contains(".gif") && options.Gif)
-                        {
-                            DownloadService.Download(imageUrl, Path.Combine(path, "Gif", filename), id, "Gif");
-                        }
-                        else if (!filename.Contains(".gif") && options.Images)
-                        {
-                            DownloadService.Download(imageUrl, Path.Combine(path, "Images", filename), id, "Image");
-                        }
-                    }
-                }
-
-                var reportStatus = pid + i + 1;
-                progress.Report(reportStatus);
-                progress2.Report(reportStatus);
-
-                PauseAwareDelay(500);
             }
         }
 

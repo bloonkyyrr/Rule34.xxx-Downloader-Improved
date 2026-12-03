@@ -27,6 +27,11 @@ namespace R34Downloader.Models
         public bool Video { get; set; }
 
         /// <summary>
+        /// Amount of posts fetched and saved at the same time.
+        /// </summary>
+        public int Parallelism { get; set; }
+
+        /// <summary>
         /// Takes a snapshot of the current download selection.
         /// </summary>
         public static DownloadOptions FromSettings()
@@ -36,7 +41,8 @@ namespace R34Downloader.Models
                 Limit = SettingsModel.Limit,
                 Images = SettingsModel.Images,
                 Gif = SettingsModel.Gif,
-                Video = SettingsModel.Video
+                Video = SettingsModel.Video,
+                Parallelism = SettingsModel.ParallelDownloads
             };
         }
     }

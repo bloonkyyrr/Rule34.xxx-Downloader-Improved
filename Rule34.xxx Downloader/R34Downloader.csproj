@@ -95,6 +95,7 @@
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Services\DownloadControlService.cs" />
     <Compile Include="Services\DownloadLogService.cs" />
+    <Compile Include="Services\BulkDownloader.cs" />
     <Compile Include="Services\DownloadService.cs" />
     <Compile Include="Services\DownloadTracker.cs" />
     <Compile Include="Services\R34ApiService.cs" />

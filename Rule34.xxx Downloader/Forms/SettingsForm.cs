@@ -50,6 +50,7 @@ namespace R34Downloader.Forms
             checkBoxFileSizeLimit.Checked = SettingsModel.EnableFileSizeLimit;
             numericUpDownFileSizeMB.Value = (decimal)SettingsModel.MaxFileSizeMB;
             numericUpDownFileSizeMB.Enabled = SettingsModel.EnableFileSizeLimit;
+            numericUpDownParallel.Value = Math.Max(numericUpDownParallel.Minimum, Math.Min(SettingsModel.ParallelDownloads, numericUpDownParallel.Maximum));
         }
 
         private void radioButton_CheckedChanged(object sender, EventArgs e)
@@ -109,6 +110,11 @@ namespace R34Downloader.Forms
         private void numericUpDownFileSizeMB_ValueChanged(object sender, EventArgs e)
         {
             SettingsModel.MaxFileSizeMB = (double)numericUpDownFileSizeMB.Value;
+        }
+
+        private void numericUpDownParallel_ValueChanged(object sender, EventArgs e)
+        {
+            SettingsModel.ParallelDownloads = (int)numericUpDownParallel.Value;
         }
 
         private void buttonLogs_Click(object sender, EventArgs e)

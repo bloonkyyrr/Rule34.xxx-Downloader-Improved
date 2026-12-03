@@ -48,6 +48,15 @@ namespace R34Downloader.Services
         }
 
         /// <summary>
+        /// Checks for content with a single listing load. Returns -1 when nothing is
+        /// found, otherwise 0 because the site publishes no result total.
+        /// </summary>
+        public static int GetSearchCount(string tags)
+        {
+            return GetPostIds(tags, 0).Length > 0 ? 0 : -1;
+        }
+
+        /// <summary>
         /// Downloads content by reading every post page (HTML parsing).
         /// </summary>
         public static void DownloadContent(string path, string tags, ushort quantity, DownloadOptions options, IProgress<int> progress, IProgress<int> progress2)
@@ -64,22 +73,21 @@ namespace R34Downloader.Services
                     break;
                 }
 
-                foreach (var postId in postIds)
-                {
-                    if (processed >= quantity)
+                var batch = postIds.Take(quantity - processed).ToArray();
+                var processedBefore = processed;
+
+                BulkDownloader.ForEach(
+                    batch,
+                    options.Parallelism,
+                    postId => DownloadParsedPost(path, postId, options),
+                    completed =>
                     {
-                        break;
-                    }
+                        var status = processedBefore + completed;
+                        progress.Report(status);
+                        progress2.Report(status);
+                    });
 
-                    DownloadControlService.WaitIfPaused();
-
-                    DownloadParsedPost(path, postId, options);
-
-                    processed++;
-                    progress.Report(processed);
-                    progress2.Report(processed);
-                    SitePageLoader.Delay(400);
-                }
+                processed += batch.Length;
             }
         }
 
@@ -101,32 +109,33 @@ namespace R34Downloader.Services
                 }
 
                 var posts = FetchPosts(postIds);
+                var batch = postIds.Take(quantity - processed).ToArray();
+                var processedBefore = processed;
 
-                foreach (var postId in postIds)
-                {
-                    if (processed >= quantity)
+                BulkDownloader.ForEach(
+                    batch,
+                    options.Parallelism,
+                    postId =>
                     {
-                        break;
-                    }
-
-                    DownloadControlService.WaitIfPaused();
-
-                    Dictionary<string, object> post;
-                    if (posts.TryGetValue(postId, out post))
+                        Dictionary<string, object> post;
+                        if (posts.TryGetValue(postId, out post))
+                        {
+                            SaveApiPost(path, postId, post, options);
+                        }
+                        else
+                        {
+                            // The API only returns verified, non-archived posts.
+                            DownloadParsedPost(path, postId, options);
+                        }
+                    },
+                    completed =>
                     {
-                        SaveApiPost(path, postId, post, options);
-                    }
-                    else
-                    {
-                        // The API only returns verified, non-archived posts.
-                        DownloadParsedPost(path, postId, options);
-                    }
+                        var status = processedBefore + completed;
+                        progress.Report(status);
+                        progress2.Report(status);
+                    });
 
-                    processed++;
-                    progress.Report(processed);
-                    progress2.Report(processed);
-                    SitePageLoader.Delay(400);
-                }
+                processed += batch.Length;
             }
         }
 
